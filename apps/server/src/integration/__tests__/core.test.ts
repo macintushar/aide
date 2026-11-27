@@ -516,11 +516,13 @@ describe("Gate G1 core integration", () => {
       content: "orphan me",
       execution: selection,
     })
-    await waitFor(() =>
-      subject.snapshotService.sessionSnapshot(sessionId).turns[0]?.status ===
-      "running"
-        ? true
-        : undefined
+    const permission = await waitFor(() =>
+      subject.snapshotService
+        .sessionSnapshot(sessionId)
+        .requests.find(
+          (request) =>
+            request.kind === "permission" && request.status === "open"
+        )
     )
     // The instance did not survive the restart, so its native session can no
     // longer be resumed and the turn must be failed rather than rerouted.
@@ -540,11 +542,20 @@ describe("Gate G1 core integration", () => {
         code: "orphaned_running_turn",
         instanceId: "fake-primary",
         retryable: false,
+        detail: { reason: "turn_execution_failed" },
       },
     })
     expect(
       restarted.snapshotService.sessionSnapshot(sessionId).turns[0]?.status
     ).toBe("failed")
+    expect(
+      restarted.snapshotService.sessionSnapshot(sessionId).requests
+    ).toContainEqual(
+      expect.objectContaining({
+        id: permission.id,
+        status: "cancelled",
+      })
+    )
     await subject.adapter.stop({ handle: subject.handle })
     await new Promise((resolve) => setTimeout(resolve, 0))
   })

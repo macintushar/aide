@@ -28,8 +28,8 @@ OpenCode is the first adapter, not the type system. Aide owns the types the UI, 
 5. Harness-native sessions are a cache, not product sessions.
 6. All harnesses emit one Aide-owned part/event pattern. That pattern is used everywhere: persist, reconnect, UI, context builder.
 7. The UI never imports or interprets harness-specific SDK types. It branches on `part.type`, `request.kind`, and Aide-owned capability descriptors only.
-8. Integration uses official harness SDKs only.
-9. No ACP, terminal-output parsing, reverse-engineered protocols, or direct transport calls around an SDK.
+8. Integration uses official harness SDKs or a harness's documented ACP server through the ACP SDK.
+9. No terminal-output parsing, reverse-engineered protocols, or direct transport calls around an SDK.
 10. The application runs entirely on the local machine and binds to loopback by default.
 11. Commands are intent. Events are facts. The UI must not invent authoritative lifecycle events.
 12. The wire contract is transport-agnostic. Day 0 delivery is HTTP commands plus SSE. WebSocket may be added later as another delivery path for the same types.
@@ -136,7 +136,6 @@ that switches harness between turns.
 - Remote execution or remote access.
 - Cloud sandboxes.
 - Multi-user support.
-- ACP integrations.
 - CLI output parsing for harness functionality or inventory.
 - Mobile clients.
 - Git staging, committing, pushing, or reverting commits. (Restoring a turn's
@@ -770,7 +769,7 @@ Adapters maintain private mappings between Aide ids and native ids, **persisted 
 
 In-memory-only mappings orphan a running turn across a server restart, which is a Day 0 acceptance requirement.
 
-Adding a harness requires an official SDK that provides structured support for:
+Adding a harness requires an official SDK or documented ACP server with structured support for:
 
 - Session creation or equivalent execution context.
 - Prompt submission.
@@ -779,7 +778,7 @@ Adding a harness requires an official SDK that provides structured support for:
 - Interruption.
 - Permission handling when the harness requires permissions.
 
-If the official SDK cannot expose a required capability, the harness remains unsupported rather than receiving an ACP or CLI-parser fallback.
+If the official integration cannot expose a required capability, the harness remains unsupported rather than receiving a CLI-parser fallback.
 
 ## OpenCode v2 Adapter
 
@@ -1232,7 +1231,7 @@ Claude-specific:
 ### Phase 9: Additional Harnesses
 
 - Add Codex, then Cursor and Pi, as new drivers against the same contracts.
-- Add only harnesses with sufficient official SDKs.
+- Add only harnesses with sufficient official SDK or ACP support.
 - Confirm each new driver requires an adapter and a mapping, not changes to the core session, message, composer, or event model.
 
 ## Day 0 Acceptance Criteria

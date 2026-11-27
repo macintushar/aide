@@ -505,7 +505,18 @@ export function Transcript({
                           <NoticeView key={notice.id} notice={notice} />
                         ))
                       : null}
-                    {turn?.status === "failed" && turn.error ? (
+                    {turn?.status === "failed" &&
+                    turn.error?.code === "orphaned_running_turn" ? (
+                      <p
+                        role="status"
+                        data-testid="turn-error"
+                        className="rounded-lg border border-warn/25 bg-warn/8 px-3 py-2 text-ui text-warn"
+                      >
+                        Aide restarted before it could confirm how this turn
+                        ended. Review any file changes before sending the prompt
+                        again.
+                      </p>
+                    ) : turn?.status === "failed" && turn.error ? (
                       <p
                         role="alert"
                         data-testid="turn-error"

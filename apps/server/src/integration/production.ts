@@ -11,6 +11,7 @@ import {
   type ConfigSecrets,
 } from "../db"
 import { env } from "../env"
+import { createAntigravityAdapter } from "../harness/antigravity"
 import { createClaudeAdapter } from "../harness/claude"
 import { createOpencodeAdapter } from "../harness/opencode"
 import type { HarnessAdapter } from "../harness/types"
@@ -53,6 +54,7 @@ export function createProductionIntegration(
   const adapters = options.adapters ?? [
     createOpencodeAdapter(),
     createClaudeAdapter(),
+    createAntigravityAdapter(),
   ]
   const port = options.port ?? env.PORT
   const secrets = options.secrets ?? loadConfigSecrets(secretsKeyPath())
@@ -136,7 +138,17 @@ export async function startProductionServer(
   const effective = integration.services.config.effective()
   integration.services.config.emitInstanceFailures(effective.failures)
   integration.supervisor.boot(effective)
-  await integration.services.turns.reconcileRunningTurns()
+  const unrecoveredTurns =
+    await integration.services.turns.reconcileRunningTurns()
+  for (const turn of unrecoveredTurns) {
+    console.warn("[aide] could not recover a running turn after restart", {
+      turnId: turn.id,
+      sessionId: turn.sessionId,
+      instanceId: turn.execution.selection.instanceId,
+      driver: turn.execution.selection.driver,
+      detail: turn.error?.detail,
+    })
+  }
 
   let shutdownPromise: Promise<void> | undefined
   const shutdown = () => {

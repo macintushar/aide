@@ -17,6 +17,15 @@ type FieldSpec = {
 }
 
 export const DRIVER_CONFIG_FIELDS: Record<DriverId, FieldSpec[]> = {
+  antigravity: [
+    {
+      key: "executable",
+      label: "Antigravity CLI executable",
+      kind: "text",
+      placeholder: "agy",
+      hint: "Set the full path if agy is not on Aide's PATH.",
+    },
+  ],
   opencode: [
     {
       key: "baseUrl",

@@ -29,6 +29,7 @@ export type ConfigDraft = {
 export const DRIVERS: Array<{ id: DriverId; label: string }> = [
   { id: "opencode", label: "OpenCode" },
   { id: "claudeAgent", label: "Claude" },
+  { id: "antigravity", label: "Antigravity" },
 ]
 
 export function emptyDraft(): ConfigDraft {

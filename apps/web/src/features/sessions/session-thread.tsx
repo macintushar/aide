@@ -85,13 +85,13 @@ export function SessionThread() {
     )
   }
 
-  const openRequests = state.requests.filter(
-    (request) => request.status === "open"
-  )
   const execution = latestExecution(state.messages)
 
   // Steering needs a running turn on an instance that says it can steer.
   const runningTurn = state.turns.find((turn) => turn.status === "running")
+  const openRequests = state.requests.filter(
+    (request) => request.status === "open" && request.turnId === runningTurn?.id
+  )
   const runningInstance = runningTurn
     ? instancesState.instances.find(
         (entry) =>

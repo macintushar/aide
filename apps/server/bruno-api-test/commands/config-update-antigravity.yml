@@ -1,0 +1,45 @@
+info:
+  name: config-update-antigravity
+  type: http
+  seq: 20
+
+http:
+  method: POST
+  url: "{{baseUrl}}/commands/config.update"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: Authorization
+      value: Bearer {{sessionToken}}
+    - name: Origin
+      value: "{{origin}}"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "config.update",
+        "commandId": "command_configure_antigravity",
+        "target": { "kind": "project", "projectId": "{{projectId}}" },
+        "config": {
+          "instances": {
+            "bruno-antigravity": {
+              "instanceId": "bruno-antigravity",
+              "driver": "antigravity",
+              "enabled": true,
+              "autoStart": false,
+              "config": {}
+            }
+          }
+        }
+      }
+
+runtime:
+  scripts:
+    - type: tests
+      code: |-
+        test("accepts Antigravity without starting the CLI", function () {
+          expect(res.status).to.equal(200);
+          expect(res.body.commandName).to.equal("config.update");
+          expect(res.body.result.failures).to.deep.equal([]);
+          expect(res.body.result.instances).to.include("bruno-antigravity");
+        });

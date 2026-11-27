@@ -1,3 +1,7 @@
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
 import { z } from "zod"
 import {
   inventoryFixture,
@@ -129,6 +133,50 @@ describe("Gate G2 production integration", () => {
   let db: AideDb
 
   afterEach(() => client?.close())
+
+  it("lists a configured Antigravity instance before startup and after a launch failure", async () => {
+    ;({ client, db } = createTestDb())
+    const directory = await mkdtemp(join(tmpdir(), "aide-missing-agy-"))
+    configRepo.put(db, {
+      instances: {
+        antigravity: {
+          ...instance("antigravity", "antigravity", {
+            executable: join(directory, "missing-agy"),
+          }),
+          autoStart: false,
+        },
+      },
+      mcpServers: {},
+      defaults: {},
+    })
+    const server = await startProductionServer({
+      db,
+      serve: () => ({ stop() {} }),
+    })
+    try {
+      const configured = await server.app.request("/instances")
+      expect(configured.status).toBe(200)
+      await expect(configured.json()).resolves.toMatchObject({
+        instances: [{ driver: "antigravity", status: "configured" }],
+      })
+
+      await server.supervisor.start("antigravity")
+      const failed = await server.app.request("/instances")
+      expect(failed.status).toBe(200)
+      await expect(failed.json()).resolves.toMatchObject({
+        instances: [
+          {
+            driver: "antigravity",
+            status: "failed",
+            error: { code: "antigravity_launch_failed" },
+          },
+        ],
+      })
+    } finally {
+      await server.shutdown()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
 
   it("boots isolated lifecycle instances and hot-reconciles persisted config", async () => {
     ;({ client, db } = createTestDb())

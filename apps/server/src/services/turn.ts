@@ -731,6 +731,9 @@ export class TurnService {
         handle: entry.handle,
         sessionId,
         nativeSessionId: mapping.nativeSessionId,
+        projectDirectory:
+          session.worktree?.path ??
+          projectsRepo.get(this.#db, session.projectId)?.directory,
         resumeCursor: mapping.resumeCursor,
       })
       await entry.adapter.compact({
@@ -833,13 +836,15 @@ export class TurnService {
     const reconciled: Turn[] = []
     for (const turn of turnsRepo.listRunning(this.#db)) {
       if (this.#active.get(turn.sessionId)?.turnId === turn.id) continue
-      if (await this.#reattach(turn)) continue
+      const reason = await this.#reattach(turn)
+      if (!reason) continue
       const error: AideError = {
         code: "orphaned_running_turn",
         message:
-          "The native session could not be resumed during boot reconciliation",
+          "Aide restarted before it could confirm how this turn ended. Review any file changes before sending the prompt again.",
         instanceId: turn.execution.selection.instanceId,
         retryable: false,
+        detail: { reason },
       }
       reconciled.push(this.#failPersistedTurn(turn, error))
       this.#schedule(turn.sessionId)
@@ -852,37 +857,38 @@ export class TurnService {
    * dispatch itself already happened before the restart, so only the stream
    * is rebuilt; the mapping's `unsafe` flag is not a barrier here because it
    * marks an in-flight turn, which is exactly what is being recovered.
-   * Returns false when the turn cannot be recovered and must be failed.
+   * Returns the failure reason, or undefined if the turn is being recovered.
    */
-  async #reattach(turn: Turn): Promise<boolean> {
+  async #reattach(turn: Turn): Promise<string | undefined> {
     try {
       const entry = this.#registry.get(
         turn.execution.selection.instanceId,
         turn.execution.selection.driver
       )
       const session = sessionsRepo.get(this.#db, turn.sessionId)
-      if (!session) return false
+      if (!session) return "session_missing"
       const project = projectsRepo.get(this.#db, session.projectId)
-      if (!project) return false
+      if (!project) return "project_missing"
       const mapping = nativeMappingsRepo.get(
         this.#db,
         turn.sessionId,
         entry.handle.instanceId
       )
-      if (!mapping) return false
+      // Without a live-turn check, a native turn that finished while Aide was
+      // down could hold the session's active slot forever.
+      if (!mapping) return "native_mapping_missing"
+      if (!entry.adapter.activeTurn) return "live_turn_recovery_unsupported"
       const native = await entry.adapter.resumeSession({
         handle: entry.handle,
         sessionId: turn.sessionId,
         nativeSessionId: mapping.nativeSessionId,
+        projectDirectory: session.worktree?.path ?? project.directory,
         resumeCursor: mapping.resumeCursor,
         activeTurn: turn,
       })
-      if (native.nativeSessionId !== mapping.nativeSessionId) return false
-      if (turnsRepo.get(this.#db, turn.id)?.status !== "running") return false
-      // Without a way to ask what the native session is doing, a turn that
-      // already finished while the server was down would be waited on
-      // forever, holding the session's active slot against every later turn.
-      if (!entry.adapter.activeTurn) return false
+      if (native.nativeSessionId !== mapping.nativeSessionId)
+        return "native_session_changed"
+      if (turnsRepo.get(this.#db, turn.id)?.status !== "running") return
       // Pull before the check rather than merely calling `events()`: an
       // adapter that only subscribes once iteration begins would otherwise
       // miss a terminal event emitted while the check is in flight, which is
@@ -892,10 +898,12 @@ export class TurnService {
         [Symbol.asyncIterator]()
       const first = iterator.next()
       void first.catch(() => undefined)
-      const live = await entry.adapter.activeTurn({
-        handle: entry.handle,
-        nativeSession: native,
-      })
+      const live = await entry.adapter
+        .activeTurn({ handle: entry.handle, nativeSession: native })
+        .catch(async (error: unknown) => {
+          await iterator.return?.()
+          throw error
+        })
       const stop = new AbortController()
       this.#active.set(turn.sessionId, {
         turnId: turn.id,
@@ -910,19 +918,19 @@ export class TurnService {
         startedStream(iterator, first),
         stop.signal
       )
-      if (live?.turnId === turn.id) return true
+      if (live?.turnId === turn.id) return
       // The harness says this turn is over, but events emitted just before
       // the check may still be in flight — including the one carrying how it
       // ended. Wait briefly for the stream to settle it rather than
       // overwriting a finished turn with a failure, then give up so a turn
       // whose outcome never arrives cannot hold the session open.
-      if (await this.#settles(turn.id)) return true
+      if (await this.#settles(turn.id)) return
       stop.abort()
       await iterator.return?.()
       this.#clearActive(turn.sessionId, turn.id)
-      return false
-    } catch {
-      return false
+      return "native_turn_outcome_unavailable"
+    } catch (error) {
+      return errorOf(error, turn.execution.selection.instanceId).code
     }
   }
 
@@ -1047,6 +1055,7 @@ export class TurnService {
             handle: adapterEntry.handle,
             sessionId: session.id,
             nativeSessionId: mapping.nativeSessionId,
+            projectDirectory: directory,
             resumeCursor: mapping.resumeCursor,
           })
           syncCursor = mapping.syncCursor
@@ -1569,7 +1578,7 @@ export class TurnService {
     const session = sessionsRepo.get(this.#db, turn.sessionId)!
     const project = projectsRepo.get(this.#db, session.projectId)!
     const endedAt = this.#now()
-    let persisted: DurableEvent | undefined
+    const persisted: DurableEvent[] = []
     const updated = withTransaction(this.#db, (tx) => {
       const value = turnsRepo.update(tx, turn.id, {
         status: "failed",
@@ -1585,13 +1594,29 @@ export class TurnService {
         updatedAt: endedAt,
         error,
       })
-      persisted = this.#events.persistDurable(
+      for (const request of requestsRepo.listOpenBySession(
         tx,
-        this.#localEvent(project.id, value, "turn.failed")
+        turn.sessionId
+      )) {
+        if (request.turnId !== turn.id) continue
+        const cancelled = requestsRepo.cancel(tx, request.id)!
+        persisted.push(
+          this.#events.persistDurable(tx, {
+            ...this.#localEvent(project.id, value, "turn.failed"),
+            type: "request.cancelled",
+            data: { request: cancelled },
+          })
+        )
+      }
+      persisted.push(
+        this.#events.persistDurable(
+          tx,
+          this.#localEvent(project.id, value, "turn.failed")
+        )
       )
       return value
     })
-    this.#events.broadcastDurable(persisted!)
+    for (const event of persisted) this.#events.broadcastDurable(event)
     return updated
   }
 

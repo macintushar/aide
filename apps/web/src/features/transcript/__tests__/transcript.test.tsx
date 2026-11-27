@@ -350,6 +350,29 @@ describe("Transcript turn extras", () => {
 })
 
 describe("Transcript failed turns", () => {
+  it("explains a restart for older unrecovered turns", async () => {
+    const { turnFixture } = await import("@workspace/contracts")
+    render(
+      <Transcript
+        messages={[userMessageFixture(), assistantMessageFixture()]}
+        turns={[
+          {
+            ...turnFixture("failed"),
+            error: {
+              code: "orphaned_running_turn",
+              message:
+                "The native session could not be resumed during boot reconciliation",
+              retryable: false,
+            },
+          },
+        ]}
+      />
+    )
+    expect(screen.getByTestId("turn-error")).toHaveTextContent(
+      "Review any file changes before sending the prompt again."
+    )
+  })
+
   it("shows why a turn failed under its reply", async () => {
     const { turnFixture } = await import("@workspace/contracts")
     render(

@@ -8,7 +8,7 @@ export const idSchema = z.string().min(1)
 
 export const timestampSchema = z.iso.datetime()
 
-export const driverIdSchema = z.enum(["opencode", "claudeAgent"])
+export const driverIdSchema = z.enum(["opencode", "claudeAgent", "antigravity"])
 
 export type DriverId = z.infer<typeof driverIdSchema>
 

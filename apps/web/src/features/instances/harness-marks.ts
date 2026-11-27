@@ -1,4 +1,5 @@
 import type { DriverId } from "@workspace/contracts"
+import antigravityMark from "@workspace/ui/assets/harnesses/antigravity.svg"
 import claudeMark from "@workspace/ui/assets/harnesses/claude.svg"
 import opencodeMark from "@workspace/ui/assets/harnesses/opencode.svg"
 
@@ -11,6 +12,7 @@ import opencodeMark from "@workspace/ui/assets/harnesses/opencode.svg"
 const HARNESS_MARKS: Record<DriverId, string> = {
   opencode: opencodeMark,
   claudeAgent: claudeMark,
+  antigravity: antigravityMark,
 }
 
 export function harnessMarkFor(driver: DriverId): string {

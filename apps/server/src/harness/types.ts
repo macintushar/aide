@@ -64,6 +64,7 @@ export type ResumeSessionInput = {
   handle: InstanceHandle
   sessionId: string
   nativeSessionId: string
+  projectDirectory?: string
   resumeCursor?: string
   /** Present during boot reconciliation so replay can rebuild the live turn. */
   activeTurn?: Turn
@@ -152,6 +153,7 @@ export type DisposeInput = {
 export interface HarnessAdapter {
   driver: DriverId
   configSchema: StandardSchemaV1
+  /** Also called with a configured instance ID before its runtime starts. */
   capabilities(instance: InstanceHandle): HarnessCapabilities
 
   start(input: StartInstanceInput): Promise<InstanceHandle>
