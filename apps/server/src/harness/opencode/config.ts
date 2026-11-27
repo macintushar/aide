@@ -36,12 +36,11 @@ export type OpencodeInstanceConfig = z.infer<typeof opencodeConfigSchema>
  * explicit adapter compatibility update, together with the fixtures that encode
  * the generated event discriminants.
  */
-export const PINNED_OPENCODE_SDK_VERSION = "2.0.18"
+export const PINNED_OPENCODE_SDK_VERSION = "2.4.2"
 
 /**
- * The adapter targets one OpenCode minor line. A runtime outside it is an
- * actionable error rather than a best-effort attempt against unknown wire
- * shapes.
+ * The minimum OpenCode 2.x runtime supported by the adapter. The newer SDK
+ * names for experimental methods still use the same HTTP routes.
  */
 export const SUPPORTED_OPENCODE_RUNTIME_RANGE = { major: 2, minor: 0 } as const
 

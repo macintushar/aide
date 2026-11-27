@@ -4,7 +4,9 @@ import { dirname, join } from "node:path"
 import { OpenCode as OpenCodeClient } from "@opencode/client"
 import type {
   AgentInfo,
+  ExperimentalSessionLogOutput,
   FormInfo,
+  IntegrationInfo,
   McpServer,
   ModelInfo,
   ModelRef,
@@ -12,7 +14,6 @@ import type {
   SessionActive,
   SessionInboxUser,
   SessionInfo,
-  SessionLogOutput,
   V2Event,
 } from "@opencode/client"
 
@@ -52,17 +53,13 @@ export type OpencodeProviderInfo = {
   integrationID?: string
   activation?: "auto" | "enabled" | "disabled"
 }
-export type OpencodeIntegration = {
-  id: string
-  name: string
-  connections: Array<
-    | { type: "credential"; id: string; label: string; method: "key" | "oauth" }
-    | { type: "env"; name: string }
-  >
-}
+export type OpencodeIntegration = Pick<
+  IntegrationInfo,
+  "id" | "name" | "connections"
+>
 export type OpencodeSessionInfo = SessionInfo
 export type OpencodeLiveEvent = V2Event
-export type OpencodeLogEvent = SessionLogOutput
+export type OpencodeLogEvent = ExperimentalSessionLogOutput
 export type OpencodeModelRef = ModelRef
 export type OpencodeForm = FormInfo
 export type OpencodeFormField = FormInfo["fields"][number]
@@ -206,6 +203,21 @@ export type OpencodeRuntimeFactory = (input: {
   config: OpencodeInstanceConfig
 }) => Promise<OpencodeRuntime>
 
+/** Keep SDK method moves at the boundary shared by both host modes. */
+function toOpencodeApi(
+  client: ReturnType<typeof OpenCodeClient.make>
+): OpencodeApi {
+  return {
+    ...client,
+    session: {
+      ...client.session,
+      log: client.experimental.session.log,
+      wait: client.experimental.session.wait,
+    },
+    mcp: { ...client.mcp, ...client.experimental.mcp },
+  }
+}
+
 /**
  * Default factory. Connects to a user-run server when `baseUrl` is configured,
  * otherwise hosts OpenCode in process. The in-process host keeps sessions in
@@ -217,7 +229,9 @@ export const createOpencodeRuntime: OpencodeRuntimeFactory = async ({
   config,
 }) => {
   if (config.baseUrl) {
-    return { api: OpenCodeClient.make({ baseUrl: config.baseUrl }) }
+    return {
+      api: toOpencodeApi(OpenCodeClient.make({ baseUrl: config.baseUrl })),
+    }
   }
 
   const databasePath =
@@ -234,7 +248,7 @@ export const createOpencodeRuntime: OpencodeRuntimeFactory = async ({
     events: { persist: true },
   })
   return {
-    api: host,
+    api: toOpencodeApi(host),
     version: PINNED_OPENCODE_SDK_VERSION,
     close: () => host.close(),
   }

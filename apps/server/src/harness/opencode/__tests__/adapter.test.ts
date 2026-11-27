@@ -11,7 +11,11 @@ import type {
   OpencodeModel,
   OpencodeRuntimeFactory,
 } from ".././client"
-import { isCompatibleRuntimeVersion, opencodeConfigSchema } from ".././config"
+import {
+  isCompatibleRuntimeVersion,
+  opencodeConfigSchema,
+  PINNED_OPENCODE_SDK_VERSION,
+} from ".././config"
 
 const PROJECT_DIRECTORY = "/work/repo"
 
@@ -89,12 +93,12 @@ describe("opencode configSchema", () => {
 })
 
 describe("opencode version compatibility", () => {
-  it("accepts the pinned minor line and later patches", () => {
+  it("accepts the current SDK and older supported OpenCode 2.x runtimes", () => {
+    expect(isCompatibleRuntimeVersion(PINNED_OPENCODE_SDK_VERSION)).toBe(true)
     expect(isCompatibleRuntimeVersion("2.0.18")).toBe(true)
-    expect(isCompatibleRuntimeVersion("2.1.0")).toBe(true)
   })
 
-  it("rejects an older minor and a different major", () => {
+  it("rejects versions outside OpenCode 2.x", () => {
     expect(isCompatibleRuntimeVersion("1.18.16")).toBe(false)
     expect(isCompatibleRuntimeVersion("3.0.0")).toBe(false)
     expect(isCompatibleRuntimeVersion("nonsense")).toBe(false)
@@ -363,7 +367,10 @@ describe("opencode health", () => {
     const handle = await adapter.start({ instance: instanceConfig() })
 
     const healthy = await adapter.health({ handle })
-    expect(healthy).toMatchObject({ status: "ready", version: "2.0.18" })
+    expect(healthy).toMatchObject({
+      status: "ready",
+      version: PINNED_OPENCODE_SDK_VERSION,
+    })
 
     const broken = createHarness({ healthError: new Error("gone") })
     const brokenAdapter = createOpencodeAdapter({

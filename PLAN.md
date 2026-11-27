@@ -783,11 +783,11 @@ If the official SDK cannot expose a required capability, the harness remains uns
 
 ## OpenCode v2 Adapter
 
-Targets `@opencode/sdk@2.0.18` (an in-process OpenCode host) and `@opencode/client@2.0.18` (a client for a user-run server), pinned exactly until an explicit adapter compatibility update. Both expose the same client surface and throw a `ClientError` on failure. The adapter translates OpenCode into Aide types. The rest of Aide does not speak OpenCode.
+Targets `@opencode/sdk@2.4.2` (an in-process OpenCode host) and `@opencode/client@2.4.2` (a client for a user-run server), pinned exactly until an explicit adapter compatibility update. Both expose the same client surface and throw a `ClientError` on failure. The adapter translates OpenCode into Aide types. The rest of Aide does not speak OpenCode.
 
 The adapter must:
 
-- Host OpenCode in process per instance, or connect to a user-run server when `baseUrl` is set. One host serves every project: OpenCode 2 takes the directory as a `location` on each call. The in-process host keeps sessions in its own database file (`databasePath`, defaulting next to Aide's database) with event persistence on; without a file it would keep sessions in memory, and without persistence session logs are empty. The in-process host needs Bun, so it is loaded on demand.
+- Host OpenCode in process per instance, or connect to a user-run server when `baseUrl` is set. One host serves every project: OpenCode 2 takes the directory as a `location` on each call. The in-process host keeps sessions in its own database file (`databasePath`, defaulting next to Aide's database) with event persistence on; without a file it would keep sessions in memory, and without persistence session logs are empty. The in-process host requires Bun 1.4 or later and loads on demand.
 - Wait for a directory's built-in plugins before reading inventory. OpenCode loads them in the background on first use and lists no agents, models, commands, or skills until they load.
 - Discover models through `model.list` and `model.default`. OpenCode lists models only for providers it can use, so the providers in that list are the instance's authenticated providers.
 - Discover agents through `agent.list`, selecting by agent `id` and labelling by `name`, and report them as `agentSelection: true` with `interactionModes: []`.
@@ -795,8 +795,8 @@ The adapter must:
 - Create and inspect native sessions with `session.create` and `session.get`.
 - Before admitting a prompt, apply `ExecutionSelection.model` and `ExecutionSelection.options.variant` with `session.switchModel`, then apply `ExecutionSelection.agent` with `session.switchAgent`, and verify both with `session.get`. OpenCode 2 has no "no agent" state, so a selection without an agent keeps the session's agent, and a model selected without a variant reads back as variant `default`. These session-level changes and prompt admission are serialized by Aide's one-active-turn scheduler.
 - Submit prompts with `session.prompt`, passing the stable Aide user-message id (behind OpenCode's required `msg_` prefix) as the prompt `id` and using queue delivery. Resubmitting the same id is idempotent.
-- Configure MCP servers per directory with `mcp.add` and `mcp.remove`, and read state with `mcp.list`. OAuth-backed remote servers surface unsupported authentication as an actionable Aide error.
-- Read durable session history from `session.log` (replay from a cursor, then follow) and ephemeral deltas, permissions, forms, and status from `event.subscribe`. Durable events also arrive on the live stream; each is handled once, by sequence number, so a host that keeps no log still completes turns.
+- Configure MCP servers per directory with `experimental.mcp.add` and `experimental.mcp.remove`, and read state with `mcp.list`. OAuth-backed remote servers surface unsupported authentication as an actionable Aide error.
+- Read durable session history from `experimental.session.log` (replay from a cursor, then follow) and ephemeral deltas, permissions, forms, and status from `event.subscribe`. Durable events also arrive on the live stream; each is handled once, by sequence number, so a host that keeps no log still completes turns.
 - Reply to permissions with `permission.reply`. OpenCode 2 asks questions as typed forms: each visible field becomes one Aide input question keyed by the field key, answered with `session.form.reply` and cancelled with `session.form.cancel`. External (link-only) fields have no answer Aide could send and are left out.
 - On reattach, re-read open permissions and forms with `permission.list` and `session.form.list`, since neither is in the durable log.
 - Interrupt with `session.interrupt`.
@@ -825,7 +825,7 @@ The adapter's SDK double and integration tests are the authority for exact event
 
 ## Claude Agent SDK Adapter
 
-Targets `@anthropic-ai/claude-agent-sdk@0.3.283`, pinned exactly until an explicit adapter compatibility update. This adapter is structurally different from the OpenCode adapter, which is the point: it is what proves the Aide contract is harness-neutral.
+Targets `@anthropic-ai/claude-agent-sdk@0.3.332`, pinned exactly until an explicit adapter compatibility update. This adapter is structurally different from the OpenCode adapter, which is the point: it is what proves the Aide contract is harness-neutral.
 
 The adapter must:
 

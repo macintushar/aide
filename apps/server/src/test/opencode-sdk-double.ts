@@ -9,6 +9,7 @@ import type {
   OpencodePermissionRequest,
   OpencodeSessionInfo,
 } from "../harness/opencode/client"
+import { PINNED_OPENCODE_SDK_VERSION } from "../harness/opencode/config"
 
 type Deferred<T> = {
   promise: Promise<T>
@@ -416,7 +417,7 @@ export function createOpencodeSdkDouble(
   const api: OpencodeApi = {
     server: {
       async info() {
-        return { version: options.version ?? "2.0.18" }
+        return { version: options.version ?? PINNED_OPENCODE_SDK_VERSION }
       },
     },
     model: {
@@ -525,7 +526,7 @@ export function createOpencodeSdkDouble(
           projectID: "project-1",
           location: info.location,
           slug: id,
-          version: options.version ?? "2.0.18",
+          version: options.version ?? PINNED_OPENCODE_SDK_VERSION,
         })
         return info
       },
